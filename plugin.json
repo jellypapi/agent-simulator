@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "ruah.simulator",
+	"version": "0.1.0",
+	"title": "시뮬레이터",
+	"description": "대화 옆에서 iPhone 시뮬레이터와 Android 에뮬레이터를 조작하고, 직접 빌드한 APK를 가상 기기 없이 미리 봅니다.",
+	"icon": "dock_to_right",
+	"requires": ["pi.environments", "pi.harness", "pi.layout", "pi.sessions", "pi.sign-in", "pi.transcript"]
+}

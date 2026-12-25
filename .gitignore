@@ -1,0 +1,12 @@
+node_modules
+.local/
+.DS_Store
+.env
+.env.*
+*.apk
+*.aab
+*.ipa
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
