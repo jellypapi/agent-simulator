@@ -3,9 +3,22 @@ import { link, mkdir, mkdtemp, open, readFile, rm, symlink, writeFile } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { ApkWriter, checkApk, localBuild, runtimeFile, validateSize } from "../apk-files.ts";
-import { apkCommand, jpegPacket } from "../apk-protocol.ts";
-import { APK_CHUNK, APK_LIMIT, APK_PICKER, apkLabel, parseClient, validId } from "../wire.ts";
+import {
+	ApkWriter,
+	checkApk,
+	localBuild,
+	runtimeFile,
+	validateSize,
+} from "../plugins/agent-simulator/core/apk-files.ts";
+import { apkCommand, jpegPacket } from "../plugins/agent-simulator/core/apk-protocol.ts";
+import {
+	APK_CHUNK,
+	APK_LIMIT,
+	APK_PICKER,
+	apkLabel,
+	parseClient,
+	validId,
+} from "../plugins/agent-simulator/core/wire.ts";
 
 async function sandbox(t: TestContext) {
 	const dir = await mkdtemp(join(tmpdir(), "pi-roam-simulator-apk-test-"));

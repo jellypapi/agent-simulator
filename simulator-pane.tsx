@@ -6,9 +6,9 @@ import { ApkPicker } from "./apk-picker.tsx";
 import { Access } from "./contract.ts";
 import { Icon, PlatformIcon, type SymbolName } from "./icons.tsx";
 import { initial, Link, type View } from "./link.ts";
+import { APK_PICKER, type Device, type Mode, type Platform, warmMs } from "./plugins/agent-simulator/core/wire.ts";
 import styles from "./sim.module.css";
 import { Touch } from "./touch.tsx";
-import { APK_PICKER, type Device, type Mode, type Platform, warmMs } from "./wire.ts";
 
 const empty = [] as const;
 type Menu = "devices" | "actions" | "stop" | "keyboard";

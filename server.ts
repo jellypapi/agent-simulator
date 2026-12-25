@@ -21,12 +21,12 @@ import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/e
 import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { Access, Agents, names, OwnApk, PATH, Tools } from "./contract.ts";
-import { explain, Notice } from "./machine.ts";
 import { messages } from "./messages.ts";
 import { Window } from "./peer.ts";
 import { simulator } from "./plugin.ts";
-import { Rack } from "./rack.ts";
-import { validGesture } from "./wire.ts";
+import { explain, Notice } from "./plugins/agent-simulator/core/machine.ts";
+import { Rack } from "./plugins/agent-simulator/core/rack.ts";
+import { validGesture } from "./plugins/agent-simulator/core/wire.ts";
 
 const switches = simulator.thingValue(Tools, "switches", switchesValue(names));
 

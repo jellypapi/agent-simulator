@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { androidFocus, registerAndroid } from "../devices.ts";
 import { packet } from "../display.ts";
-import { bytes, field, fields, shape } from "../grpc.ts";
-import { native } from "../input.ts";
-import type { Unit } from "../machine.ts";
-import { MJPEG } from "../stream.ts";
-import { parseClient, validGesture, validId } from "../wire.ts";
+import { androidFocus, registerAndroid } from "../plugins/agent-simulator/core/devices.ts";
+import { bytes, field, fields, shape } from "../plugins/agent-simulator/core/grpc.ts";
+import { native } from "../plugins/agent-simulator/core/input.ts";
+import type { Unit } from "../plugins/agent-simulator/core/machine.ts";
+import { MJPEG } from "../plugins/agent-simulator/core/stream.ts";
+import { parseClient, validGesture, validId } from "../plugins/agent-simulator/core/wire.ts";
 
 test("headless Android discovery never guesses a serial or overwrites an existing endpoint", () => {
 	const unit = (): Unit => ({

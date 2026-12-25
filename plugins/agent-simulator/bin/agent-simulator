@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# Resolve relative to this installed copy. Never execute code from the project.
+here=$(CDPATH= cd -P -- "$(dirname -- "$0")/.." && pwd)
+# GUI apps may not inherit the interactive shell's Homebrew path.
+if ! command -v node >/dev/null 2>&1; then
+    PATH="/opt/homebrew/bin:$PATH"
+    export PATH
+fi
+exec node --disable-warning=ExperimentalWarning "$here/server.ts"

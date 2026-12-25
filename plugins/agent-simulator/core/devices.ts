@@ -191,13 +191,19 @@ export function androidFocus(line: string) {
 	if (/Application Not Responding|Application Error|AppNotResponding/i.test(line)) return "blocked";
 	return /mCurrentFocus=Window\{[^}]+\}/.test(line) ? "ready" : "waiting";
 }
-export async function startDevice(template: Unit, mode: Mode, signal: AbortSignal): Promise<Owned> {
+export async function startDevice(
+	template: Unit,
+	mode: Mode,
+	signal: AbortSignal,
+	beforeBoot?: (id: string) => void,
+): Promise<Owned> {
 	signal.throwIfAborted();
 	if (!existsSync(metadata)) throw new Notice("기기 확인 도구를 찾을 수 없어요.");
 	if (template.ios) {
 		const unit = mode === "light" && template.mode !== "light" ? await lightCopy(template) : template;
 		if (unit.on || unit.booting) throw new Notice("이미 실행 중이에요. 목록에서 연결해 주세요.");
 		signal.throwIfAborted();
+		beforeBoot?.(unit.id);
 		await sim(["boot", unit.key], 30000);
 		const on = { ...unit, on: true };
 		let identity = "";
@@ -239,6 +245,7 @@ export async function startDevice(template: Unit, mode: Mode, signal: AbortSigna
 				]
 			: []),
 	];
+	beforeBoot?.(template.id);
 	const proc = spawn(EMULATOR, args, { env: childEnv, stdio: "ignore" });
 	let ended = false;
 	proc.on("error", () => {

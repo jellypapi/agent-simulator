@@ -1,0 +1,12 @@
+{
+	"name": "klaro-simulator",
+	"owner": { "name": "Klaro" },
+	"metadata": { "description": "Local mobile app testing for agents" },
+	"plugins": [
+		{
+			"name": "agent-simulator",
+			"source": "./plugins/agent-simulator",
+			"description": "Test iOS and Android apps locally on Apple Silicon."
+		}
+	]
+}

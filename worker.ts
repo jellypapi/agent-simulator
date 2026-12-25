@@ -33,7 +33,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { Agents, Boot, GestureSchema, id, names, OwnApk, Tools } from "./contract.ts";
 import { simulator } from "./plugin.ts";
-import { FOLLOW } from "./wire.ts";
+import { FOLLOW } from "./plugins/agent-simulator/core/wire.ts";
 
 const device = obj({
 	id,

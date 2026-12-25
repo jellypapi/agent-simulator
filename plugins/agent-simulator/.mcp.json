@@ -1,0 +1,5 @@
+{
+	"mcpServers": {
+		"simulator": { "command": "${CLAUDE_PLUGIN_ROOT}/bin/agent-simulator" }
+	}
+}

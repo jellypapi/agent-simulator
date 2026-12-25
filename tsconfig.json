@@ -1,1 +1,4 @@
-{ "extends": "@earendil-works/pi-roam/tsconfig.plugin.json", "include": ["*.ts", "*.tsx", "test/**/*.ts"] }
+{
+	"extends": "@earendil-works/pi-roam/tsconfig.plugin.json",
+	"include": ["*.ts", "*.tsx", "test/**/*.ts", "plugins/agent-simulator/**/*.ts"]
+}

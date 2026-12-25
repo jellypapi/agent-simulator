@@ -11,6 +11,7 @@ import type { Readable, Writable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { ApkWriter, checkApk, localBuild, runtimeFile, validateSize } from "./apk-files.ts";
 import { apkCommand, Channel } from "./apk-protocol.ts";
+import { claimPreview } from "./lease.ts";
 import { APK_HOST, APKSIM, childEnv, HOME, Notice, text, type Unit } from "./machine.ts";
 import { apkLabel, type Gesture } from "./wire.ts";
 
@@ -95,8 +96,15 @@ export class Preview {
 			signal.throwIfAborted();
 		}
 		if (active.has(session)) throw new Notice("이 세션의 APK를 먼저 닫아 주세요.");
-		if (active.size >= 3) throw new Notice("미리보기 3개가 실행 중이에요. 다른 미리보기를 닫고 다시 시도해 주세요.");
-		const app = new Preview(session, name, webView === true);
+		const unlock = claimPreview();
+		let app: Preview;
+		try {
+			app = new Preview(session, name, webView === true);
+		} catch (error) {
+			unlock();
+			throw error;
+		}
+		void app.ended.then(unlock);
 		active.set(session, app);
 		const cancel = () => void app.close();
 		signal.addEventListener("abort", cancel, { once: true });
