@@ -1,31 +1,55 @@
 # Agent Simulator
 
-A self-contained [Agent Plugins 1.0](https://github.com/agentplugins/agent-plugins-spec/blob/main/spec/1.0.0.md) package for **local** iOS Simulator, Android Emulator and trusted APK previews. No Pi runtime or npm install required. [Pi Roam is also supported natively](https://github.com/klaroworks/agent-simulator#pi-roam-네이티브), with a conversation side pane and draft attachments.
+Use a local iOS simulator, Android emulator or trusted APK preview from Codex or Cursor. This folder is a self-contained [Agent Plugins 1.0 package](https://github.com/agentplugins/agent-plugins-spec/blob/main/spec/1.0.0.md). It needs neither Pi Roam nor an npm install.
+
+For **native Pi Roam support**, use the [repository root](https://github.com/klaroworks/agent-simulator#pi-roam) instead. The native plugin adds a conversation side pane and draft attachments.
 
 ## Setup
 
-Use Apple Silicon macOS, Node.js 24.12 or newer, Xcode with an iPhone runtime, Android SDK with an arm64 AVD, Homebrew jpeg-turbo and the GitHub CLI. AXe is optional for iOS orientation. Review the scripts before running `bash native/install-native.sh` once from this folder. The scripts install pinned external tools and compile the local helpers, including the optional AppKit viewer. To rebuild just the helpers, run `bash native/build-encoder.sh`.
+Use an Apple Silicon Mac with Xcode, GitHub CLI, Homebrew's `jpeg-turbo` and Node.js 24.12 or later. Install the simulator runtime or Android SDK and arm64 virtual device you plan to use.
 
-Follow the [host installation instructions](https://github.com/klaroworks/agent-simulator#설치) for Codex or Cursor. If your host supports folder imports, select **this folder** (not the Pi repository root). It includes the complete engine, native helper sources, MIT license and notices. It uses no symlinks or imports into a parent checkout.
+If you have not already run the repository installer, review [the setup script](native/install-native.sh) and run it from this folder:
 
-- `plugin.json`, `mcp.json` and `skills/device-test/SKILL.md` are the portable interface. The server uses stdio. No HTTP listener or persistent daemon is needed.
-- `.mcp.json` is an alternate entry point for clients that only recognize the older layout. Do not register a second copy of the same tools.
-- The package uses the common 1.0 interface rather than assuming every host implements 1.1 hooks. End each task with `release`, even on failure. Keep credentials, user data and unrelated devices out of tests.
+```sh
+bash native/install-native.sh
+```
 
-## Device workflow
+Follow the [host installation instructions](https://github.com/klaroworks/agent-simulator#installation). For a folder import, select this directory. The host discovers `plugin.json`, `mcp.json` and the [device-test skill](skills/device-test/SKILL.md). The alternate `.mcp.json` supports older clients. Do not register both configurations.
 
-1. Ask for `list`. Check the reported missing tools and pick a dedicated virtual device. Build first; do not select a device in another task.
-2. Call `connect` with its exact `id`. To boot, add `start: "standard"` for fidelity or `"light"` for a disposable UI check. To show the optional local window add `viewer: true`. **Take control** blocks agent input and screen capture. **Hand back** returns control. Closing or hiding the viewer stops its feed.
-3. Keep the returned `id` and `lease` for this task. Only a real simulator or emulator returns a `serial`. Use that serial, not a default device, for your own app's build/install tools.
-4. Send `act` with the pair and a `gesture`, for example `{"kind":"tap","x":0.5,"y":0.75}`. Coordinates are normalized to the upright screen. `swipe` also takes `to:{x,y}` and `ms` (50–2000). Other gestures are `button`, `key` and `text`. Use `capture` with the pair for a single PNG sent to the model. Never poll it. Live frames go only to the local viewer.
-5. Call `release` with that pair. Reconnect for each new task. A stale lease cannot drive or release a later task. The host process also cleans up on disconnection. A lease expires after three minutes without a device action; a host may keep the stdio process alive across prompts. A manual viewer can keep control; an unattended review window closes after 15 seconds.
+## Run a test
 
-The engine uses a per-device lock across local processes. One stdio connection holds one task at a time. Plugin-started devices stay reserved during warm reuse (up to 90 seconds for iOS or 120 seconds for Android after the last viewer and lease leave, less under memory pressure). A task-started Android guest can pause its CPU while idle; this does not free RAM. Only this process's own devices are shut down. Independent adb or simctl commands cannot be fenced by the plugin.
+Build the app first. One local stdio connection controls one task at a time.
 
-## APK preview is not Android validation
+| Tool | Usage |
+| --- | --- |
+| `list` | Check available virtual devices and missing helpers. Choose a dedicated device that isn't in use. |
+| `connect` | Pass its exact `id`. Add `start: "standard"` or `start: "light"` only to boot it. Set `viewer: true` to open a Mac window. |
+| `act` | Pass the returned `id` and `lease` with a `gesture`. Coordinates range from 0 to 1, measured from the top left of the upright screen. |
+| `capture` | Pass `id` and `lease` for a single PNG sent to the model. Use the viewer for live observation instead of polling. |
+| `release` | Return control with the same `id` and `lease` as soon as the test ends, including on failure. |
 
-Only open an explicit, trusted, single APK that you built in this project. Use `connect` with `apk` and `ownBuild: true` instead of a device id. The host must supply a local project via MCP roots, or the user must provide an absolute `AGENT_SIMULATOR_PROJECT` in the server's launch environment. This is not a tool argument. Use a relative file in a single root, or an absolute path in exactly one reported root. If no trusted root is available the request is rejected. Never run a downloaded app.
+For example, to tap the center of the screen, pass this to `act` with the values from `connect`:
 
-An APK executes code locally. It cannot use adb or Play services. WebView is disabled unless explicitly requested with `webView: true`. That mode uses macOS WebKit, not Chromium, and permits localhost access. Do not use it without permission. The preview is session-private and kept warm for at most 30 seconds after use. Verify real behavior on a standard emulator.
+```json
+{
+  "id": "<device id>",
+  "lease": "<task lease>",
+  "gesture": { "kind": "tap", "x": 0.5, "y": 0.5 }
+}
+```
 
-[MIT license](LICENSE) · [Third-party tools and notices](THIRD_PARTY_NOTICES.md)
+Other gestures include `swipe`, `button`, `key` and `text`. A swipe takes a starting `x` and `y`, a destination `to: {x, y}` and a duration of 50–2,000 ms. Use the returned `serial` for app installation, never a default device.
+
+## Take control
+
+Click **Take control** in the viewer to block agent input and screenshots. Click **Hand back** to resume. Hiding or closing the window stops the feed. After release, an unattended viewer closes after 15 seconds.
+
+Reconnect for each task. A stale lease cannot control a new task. The host can keep the connection open across prompts, so always call `release`. The server also cleans up on disconnect, and a lease expires after three minutes of inactivity.
+
+## Preview an APK
+
+Only run a single APK you built and trust. Pass `apk` and `ownBuild: true` to `connect` instead of a device ID. Use a relative path under one MCP workspace root, or an absolute path that matches exactly one root. If the host provides no roots, set `AGENT_SIMULATOR_PROJECT` to an absolute project directory in the server's launch environment. The agent cannot set the root through a tool call.
+
+Preview runs code on your Mac. It returns `preview: true` and no device serial. WebView is off by default. Only enable `webView: true` with explicit permission: it uses macOS WebKit and permits localhost access. Verify Android behavior on a standard emulator.
+
+[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
