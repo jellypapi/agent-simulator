@@ -13,7 +13,7 @@ import {
 	REVIEW_MS,
 	SCREENSHOT,
 	type ServerMessage,
-} from "./wire.ts";
+} from "./plugins/agent-simulator/core/wire.ts";
 
 const picker: Device = {
 	id: APK_PICKER,

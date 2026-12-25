@@ -1,0 +1,10 @@
+{
+	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+	"name": "agent-simulator",
+	"version": "0.1.0",
+	"description": "Test apps in iOS Simulator and Android Emulator on your Mac. Inspect original screenshots, hand control to a person, or preview your own trusted APK.",
+	"author": { "name": "Klaro" },
+	"repository": "https://github.com/klaroworks/agent-simulator",
+	"license": "MIT",
+	"keywords": ["ios", "android", "simulator", "emulator", "mobile-testing"]
+}

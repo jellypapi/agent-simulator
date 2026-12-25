@@ -1,4 +1,4 @@
-import { HEADER, JPEG, PNG, SCREENSHOT } from "./wire.ts";
+import { HEADER, JPEG, PNG, SCREENSHOT } from "./plugins/agent-simulator/core/wire.ts";
 
 export type Dimensions = { width: number; height: number };
 // A single backing store. Frames are decoded outside React, with one in

@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
 import type { Link, View } from "./link.ts";
+import type { Point } from "./plugins/agent-simulator/core/wire.ts";
 import styles from "./sim.module.css";
-import type { Point } from "./wire.ts";
 
 function where(element: HTMLElement, e: { clientX: number; clientY: number }): Point {
 	const r = element.getBoundingClientRect();

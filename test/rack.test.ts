@@ -3,11 +3,11 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import type { WebSocketHandle } from "@earendil-works/pi-roam/v1/server";
-import type { Preview } from "../apk.ts";
-import type { Frame, Unit } from "../machine.ts";
 import { Window } from "../peer.ts";
-import { type Peer, Rack, type System } from "../rack.ts";
-import type { ServerMessage } from "../wire.ts";
+import type { Preview } from "../plugins/agent-simulator/core/apk.ts";
+import type { Frame, Unit } from "../plugins/agent-simulator/core/machine.ts";
+import { type Peer, Rack, type System } from "../plugins/agent-simulator/core/rack.ts";
+import type { ServerMessage } from "../plugins/agent-simulator/core/wire.ts";
 
 const id = "android:qa";
 const tap = { kind: "tap" as const, x: 0.5, y: 0.75 };

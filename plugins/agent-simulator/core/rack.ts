@@ -5,6 +5,7 @@ import { Preview } from "./apk.ts";
 import { PreviewFeed } from "./apk-protocol.ts";
 import { inventory, type Owned, type Probe, type Resume, startDevice, stopDevice, suspendAndroid } from "./devices.ts";
 import { Input, orientation } from "./input.ts";
+import { claimDevice, claimedElsewhere } from "./lease.ts";
 import { checkTools, type Frame, Notice, screenshot, text, type Unit } from "./machine.ts";
 import { Feed } from "./stream.ts";
 import { type Device, type Gesture, type Mode, type Platform, type ServerMessage, warmMs } from "./wire.ts";
@@ -26,6 +27,8 @@ export interface LiveFeed {
 	tune(interacting: boolean): void;
 }
 const system = {
+	claimDevice,
+	claimedElsewhere,
 	suspendAndroid,
 	inventory,
 	startDevice,
@@ -49,8 +52,10 @@ const system = {
 	): Pick<Input, "send" | "close"> & Partial<Pick<Input, "clean" | "prepare">> => new Input(d, r, turn),
 	idle: IDLE,
 };
-export type System = Omit<typeof system, "suspendAndroid"> & { suspendAndroid?: typeof suspendAndroid };
+type Optional = "suspendAndroid" | "claimDevice" | "claimedElsewhere";
+export type System = Omit<typeof system, Optional> & Partial<Pick<typeof system, Optional>>;
 type Station = {
+	unlock?: () => void;
 	unit: Unit;
 	identity?: string;
 	owned?: Owned;
@@ -81,6 +86,7 @@ export class Rack {
 	#devices = new Map<string, Unit>();
 	#probes = new Map<string, Probe>();
 	#missing: string[] = [];
+	#busy = new Set<string>();
 	#opening = new Map<Platform, string>();
 	#refresh?: Promise<void>;
 	#readAt = 0;
@@ -91,6 +97,9 @@ export class Rack {
 	#gone = new AbortController();
 	constructor(sys: System = system) {
 		this.#sys = sys;
+	}
+	get missing() {
+		return [...this.#missing];
 	}
 	get closed() {
 		return this.#gone.signal.aborted;
@@ -134,6 +143,11 @@ export class Rack {
 		this.#devices = new Map(units.map((u) => [u.id, u]));
 		for (const s of this.#stations.values()) if (s.unit.preview) this.#devices.set(s.unit.id, s.unit);
 		this.#probes = probes;
+		this.#busy.clear();
+		if (this.#sys.claimedElsewhere)
+			for (const unit of units) {
+				if (!this.#stations.has(unit.id) && this.#sys.claimedElsewhere(unit.id)) this.#busy.add(unit.id);
+			}
 		this.#missing = [...checkTools(), ...problems];
 		for (const s of this.#stations.values()) {
 			const unit = this.#devices.get(s.unit.id);
@@ -172,7 +186,9 @@ export class Rack {
 					memory: d.preview?.memory ?? this.#probes.get(d.id)?.bytes,
 					viewers: s?.viewers.size ?? 0,
 					agent: !s?.agent
-						? "none"
+						? this.#busy.has(d.id)
+							? "other"
+							: "none"
 						: s.agent === session && (run === undefined || s.run === run)
 							? "mine"
 							: "other",
@@ -197,7 +213,7 @@ export class Rack {
 		if (!unit) throw new Notice("목록에 없는 기기예요. 새로고침해 주세요.");
 		return unit;
 	}
-	#station(id: string, session?: string): Station {
+	#station(id: string, session?: string, held?: () => void): Station {
 		const unit = this.#get(id);
 		if (unit.preview && (unit.preview.session !== session || unit.preview.closed))
 			throw new Notice("이 세션의 APK 미리보기가 아니에요.");
@@ -205,7 +221,9 @@ export class Rack {
 		let s = this.#stations.get(id);
 		if (s?.stop) throw new Notice("기기를 끄고 있어요.");
 		if (!s) {
-			s = { unit, viewers: new Set(), rotation: 0, epoch: 0, identity: this.#probes.get(id)?.identity };
+			const unlock = unit.preview ? undefined : (held ?? this.#sys.claimDevice?.(id));
+			this.#busy.delete(id);
+			s = { unit, unlock, viewers: new Set(), rotation: 0, epoch: 0, identity: this.#probes.get(id)?.identity };
 			this.#stations.set(id, s);
 		}
 		return s;
@@ -294,11 +312,15 @@ export class Rack {
 			if (station.unit.id === id) throw new Notice("이미 다른 모드로 켜진 기기예요. 먼저 종료해 주세요.");
 			throw new Notice("같은 종류의 기기를 이미 실행 중이에요. 먼저 실행한 기기를 꺼 주세요.");
 		}
+		let endBoot = this.#sys.claimDevice?.(`boot:${platform}`);
+		let unlock: (() => void) | undefined;
 		this.#opening.set(platform, id);
 		this.#announce();
 		try {
 			await this.#capacity();
-			const owned = await this.#sys.startDevice(unit, mode, signal);
+			const owned = await this.#sys.startDevice(unit, mode, signal, (target) => {
+				unlock = this.#sys.claimDevice?.(target);
+			});
 			if (this.closed || signal.aborted) {
 				await this.#sys.stopDevice(owned);
 				throw new Notice("연결이 끊어졌어요.");
@@ -307,7 +329,20 @@ export class Rack {
 			this.#powerRevision++;
 			const target = owned.unit.id;
 			this.#devices.set(target, owned.unit);
-			const s = this.#station(target);
+			const s = this.#station(target, undefined, unlock);
+			unlock = undefined;
+			// Preserve the one-owned-VM-per-platform budget across host
+			// processes too. Existing external devices use only their own lock.
+			const freeDevice = s.unlock,
+				freeSlot = endBoot;
+			s.unlock = () => {
+				try {
+					freeDevice?.();
+				} finally {
+					freeSlot?.();
+				}
+			};
+			endBoot = undefined;
 			s.owned = owned;
 			s.identity = owned.identity;
 			s.autoStarted = autoStarted;
@@ -315,6 +350,8 @@ export class Rack {
 			this.#idle(s);
 			return target;
 		} finally {
+			unlock?.();
+			endBoot?.();
 			this.#opening.delete(platform);
 			this.#readAt = 0;
 			this.#announce();
@@ -377,6 +414,8 @@ export class Rack {
 		}
 		s.viewers.clear();
 		if (this.#stations.get(s.unit.id) === s) this.#stations.delete(s.unit.id);
+		s.unlock?.();
+		s.unlock = undefined;
 	}
 	#halt(s: Station) {
 		s.agentShot?.abort();
@@ -476,8 +515,8 @@ export class Rack {
 		throw new Notice("먼저 기기에 연결해 주세요.");
 	}
 	watch(peer: Peer, id: string) {
-		const s = this.#station(id, peer.session);
 		if (!peer.alive()) return;
+		const s = this.#station(id, peer.session);
 		if (s.viewers.has(peer)) {
 			this.#status(s);
 			if (s.feed?.last) peer.draw(s.feed.last);
@@ -719,8 +758,15 @@ export class Rack {
 		this.#peers.clear();
 		await Promise.allSettled(
 			[...this.#stations.values()].map(async (s) => {
-				this.#retire(s);
-				if (s.owned) await (s.stop ?? this.#stopOwned(s, s.owned));
+				// Keep the cross-host lock until the matching process is actually stopped.
+				const unlock = s.unlock;
+				s.unlock = undefined;
+				try {
+					this.#retire(s);
+					if (s.owned) await (s.stop ?? this.#stopOwned(s, s.owned));
+				} finally {
+					unlock?.();
+				}
 			}),
 		);
 	}

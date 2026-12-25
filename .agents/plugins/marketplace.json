@@ -1,0 +1,12 @@
+{
+	"name": "klaro-simulator",
+	"interface": { "displayName": "Klaro Simulator" },
+	"plugins": [
+		{
+			"name": "agent-simulator",
+			"source": { "source": "local", "path": "./plugins/agent-simulator" },
+			"policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+			"category": "Developer Tools"
+		}
+	]
+}

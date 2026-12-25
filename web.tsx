@@ -12,8 +12,8 @@ import { names, Tools } from "./contract.ts";
 import { PhoneIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
 import { simulator } from "./plugin.ts";
+import { APK_PICKER, FOLLOW, validId } from "./plugins/agent-simulator/core/wire.ts";
 import { SimulatorPane } from "./simulator-pane.tsx";
-import { APK_PICKER, FOLLOW, validId } from "./wire.ts";
 
 const show: Command = {
 	id: simulator.id("open"),

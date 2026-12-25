@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { Icon } from "./icons.tsx";
 import type { Link, View } from "./link.ts";
+import { APK_LIMIT, apkLabel } from "./plugins/agent-simulator/core/wire.ts";
 import styles from "./sim.module.css";
-import { APK_LIMIT, apkLabel } from "./wire.ts";
 
 // File selection never launches code. Drop and chooser share the same
 // review/confirmation step, including when the visitor is on a phone.

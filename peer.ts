@@ -1,7 +1,7 @@
 import type { WebSocketHandle } from "@earendil-works/pi-roam/v1/server";
-import type { Preview } from "./apk.ts";
-import { explain, type Frame, Notice } from "./machine.ts";
-import type { Peer, Rack } from "./rack.ts";
+import type { Preview } from "./plugins/agent-simulator/core/apk.ts";
+import { explain, type Frame, Notice } from "./plugins/agent-simulator/core/machine.ts";
+import type { Peer, Rack } from "./plugins/agent-simulator/core/rack.ts";
 import {
 	APK_CHUNK,
 	type ClientMessage,
@@ -11,7 +11,7 @@ import {
 	parseClient,
 	SCREENSHOT,
 	type ServerMessage,
-} from "./wire.ts";
+} from "./plugins/agent-simulator/core/wire.ts";
 
 // Single in-flight frame + a pointer to the newest. No arrays of frames, no
 // image data in Chord state or the transcript. One slow viewer can't stall others.
