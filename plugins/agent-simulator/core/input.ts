@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { bytes, type Controller, connection } from "./grpc.ts";
+import { checkInput } from "./ios-surface.ts";
 import { adb, BAG, child, Notice, text, type Unit } from "./machine.ts";
 import type { Gesture, Point } from "./wire.ts";
 
@@ -59,12 +60,33 @@ const keys: Record<string, string> = {
 const bad = () => new Notice("입력이 전달되지 않았어요. 기기 연결을 확인해 주세요.");
 const coord = (v: number, span: number) => Math.max(0, Math.min(span - 1, Math.round(v * span)));
 
-function apple(d: Unit, signal: AbortSignal): Sender {
+// Baguette computes swipe steps BEFORE normalising: at most ten input
+// points per step and at least 8ms per step. A 10,000-unit square turned
+// a 380ms swipe into several seconds. Fractions keep its time-based pace.
+export function swipe(g: Extract<Gesture, { kind: "swipe" }>, rotation: number) {
+	const a = native(g, rotation);
+	const b = native(g.to, rotation);
+	return {
+		type: "swipe",
+		width: 1,
+		height: 1,
+		startX: a.x,
+		startY: a.y,
+		endX: b.x,
+		endY: b.y,
+		duration: g.ms / 1000,
+	};
+}
+
+const uncertain = () => new Notice("입력 결과를 확인하지 못했어요. 다시 누르기 전에 화면을 확인해 주세요.");
+
+function apple(d: Unit, signal: AbortSignal, disconnected: () => void): Sender {
 	let inflight: ((ok: boolean) => void) | undefined;
 	let ended = false;
 	const session = child(BAG, ["input", "--udid", d.key], signal, () => {
 		ended = true;
 		inflight?.(false);
+		disconnected();
 	});
 	const lines = createInterface({ input: session.stdout });
 	lines.on("line", (line) => {
@@ -74,8 +96,7 @@ function apple(d: Unit, signal: AbortSignal): Sender {
 			inflight?.(false);
 		}
 	});
-	// The session accepts any proportional width and height. Native axes even
-	// when the application is landscape. A square keeps the fractions exact.
+	// Taps and streaming touches use native axes even in landscape.
 	const at = (p: Point, r: number) => {
 		const { x, y } = native(p, r);
 		return { x: coord(x, 10000), y: coord(y, 10000) };
@@ -92,20 +113,8 @@ function apple(d: Unit, signal: AbortSignal): Sender {
 				return { type: /^[ -~]{1,12}$/.test(g.text) ? "type" : "paste", text: g.text };
 			case "tap":
 				return { type: "tap", width: 10000, height: 10000, ...at(g, r) };
-			case "swipe": {
-				const a = at(g, r),
-					b = at(g.to, r);
-				return {
-					type: "swipe",
-					width: 10000,
-					height: 10000,
-					startX: a.x,
-					startY: a.y,
-					endX: b.x,
-					endY: b.y,
-					duration: g.ms / 1000,
-				};
-			}
+			case "swipe":
+				return swipe(g, r);
 			case "touch": {
 				const p = at(g, r);
 				if (g.phase === "down") edge = p.y > 9800 ? "bottom" : p.y < 100 ? "top" : undefined;
@@ -119,15 +128,18 @@ function apple(d: Unit, signal: AbortSignal): Sender {
 			await delay(38 - (performance.now() - heldAt));
 		const data = envelope(g, r);
 		await new Promise<void>((resolve, reject) => {
-			const timeout = setTimeout(() => {
-				ended = true;
-				inflight?.(false);
-			}, 4500);
+			const timeout = setTimeout(
+				() => {
+					ended = true;
+					inflight?.(false);
+				},
+				4500 + (g.kind === "swipe" ? g.ms : 0),
+			);
 			inflight = (ok) => {
 				clearTimeout(timeout);
 				inflight = undefined;
 				if (ok) resolve();
-				else reject(bad());
+				else reject(ended ? uncertain() : bad());
 			};
 			session.stdin.write(`${JSON.stringify(data)}\n`);
 		});
@@ -208,7 +220,10 @@ async function android(d: Unit, signal: AbortSignal): Promise<Sender> {
 }
 
 type Entry = { gesture: Gesture; resolve: () => void; reject: (err: Error) => void };
+const phone = { open: apple, check: checkInput };
 export class Input {
+	#phone: typeof phone;
+	#typedUntil = 0;
 	#d: Unit;
 	#active?: Promise<Sender>;
 	#controller = new AbortController();
@@ -218,7 +233,8 @@ export class Input {
 	#point?: Point;
 	#rot: number;
 	#refresh: (r: number) => void;
-	constructor(d: Unit, rotation: number, refresh: (r: number) => void) {
+	constructor(d: Unit, rotation: number, refresh: (r: number) => void, ios = phone) {
+		this.#phone = ios;
 		this.#d = d;
 		this.#rot = rotation;
 		this.#refresh = refresh;
@@ -229,8 +245,17 @@ export class Input {
 	// iOS's HID helper takes longer to start than a tap. Prepare the pipe
 	// alongside the first frame. Never send an event to warm it.
 	prepare() {
-		if (this.#d.ios && !this.#active && !this.#closed)
-			this.#active = Promise.resolve(apple(this.#d, this.#controller.signal));
+		if (this.#d.ios && !this.#active && !this.#closed) this.#active = this.#openApple();
+	}
+	#openApple() {
+		const signal = this.#controller.signal;
+		return Promise.resolve(
+			this.#phone.open(this.#d, signal, () => {
+				// An idle pipe can disappear between gestures. Discard it now, not
+				// on the next tap. Never resend a command whose result is unknown.
+				if (!signal.aborted && !this.#busy && !this.#point && !this.#closed) this.#reset();
+			}),
+		);
 	}
 	send(gesture: Gesture) {
 		return new Promise<void>((resolve, reject) => {
@@ -260,6 +285,7 @@ export class Input {
 	#reset() {
 		this.#controller.abort();
 		this.#active = undefined;
+		this.#typedUntil = 0;
 		if (!this.#closed) this.#controller = new AbortController();
 		this.#point = undefined;
 	}
@@ -277,7 +303,8 @@ export class Input {
 			const item = this.#work.shift()!;
 			try {
 				await this.#perform(item.gesture);
-				item.resolve();
+				if (this.#closed) item.reject(uncertain());
+				else item.resolve();
 			} catch (error) {
 				item.reject(error instanceof Notice ? error : bad());
 				this.#reset();
@@ -313,14 +340,33 @@ export class Input {
 			return;
 		}
 		const s = this.#controller.signal;
-		this.#active ??= d.android ? android(d, s) : Promise.resolve(apple(d, s));
+		if (g.kind === "touch" && g.phase !== "down" && !this.#point) return;
+		this.#active ??= d.android ? android(d, s) : this.#openApple();
 		const send = await this.#active;
+		if (g.kind === "touch" && g.phase === "down" && this.#point) {
+			await send({ kind: "touch", phase: "up", ...this.#point }, this.#rot);
+			this.#point = undefined;
+		}
+		// Check at gesture boundaries, not per frame. In particular a finger
+		// already down must always be allowed to lift, even during takeover.
+		if (d.ios && (g.kind !== "touch" || g.phase === "down")) {
+			const key = g.kind === "key" || (g.kind === "text" && g.text.length === 1);
+			const burst = key && performance.now() < this.#typedUntil;
+			await this.#phone.check(d.key, s, burst);
+			if (!burst) this.#typedUntil = key ? performance.now() + 1000 : 0;
+		}
 		if (this.#closed && !(g.kind === "touch" && g.phase === "up")) throw bad();
 		if (g.kind === "touch") {
-			if (g.phase === "down" && this.#point) await send({ kind: "touch", phase: "up", ...this.#point }, this.#rot);
-			if (g.phase !== "down" && !this.#point) return;
 			this.#point = g.phase === "up" ? undefined : { x: g.x, y: g.y };
 		}
+		const began = performance.now();
 		await send(g, this.#rot);
+		// Device Hub can attach while the helper is starting or a stroke
+		// is in progress. A late error is ambiguous: don't repeat the action.
+		if (d.ios && g.kind !== "touch" && (g.kind === "swipe" || performance.now() - began > 400)) {
+			await this.#phone.check(d.key, s, true).catch(() => {
+				throw uncertain();
+			});
+		}
 	}
 }

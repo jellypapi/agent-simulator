@@ -17,10 +17,16 @@ In Pi Roam, enable the `ruah__simulator__tools` tools for a session working on t
 
 1. Build the app before connecting. Call `list({})` and choose a dedicated device.
 2. Use `connect({id})` for a running device. To boot one, add `start: "standard"` or `start: "light"`. Use the returned `id` for subsequent calls and the returned `serial` for installation. A light iPhone may have a different ID.
-3. Send a gesture, for example `act({id, gesture: {kind: "tap", x: 0.5, y: 0.3}})`. Confirm the result with `capture({id})`. A successful input call confirms delivery, not the app's response.
+3. Send a gesture, for example `act({id, gesture: {kind: "tap", x: 0.5, y: 0.3}})`. Confirm the result with `capture({id})`. A successful input call confirms a helper acknowledgement, not the app’s response. Check before repeating an action.
 4. Call `release({id})` as soon as testing ends. Pi tracks runs separately, including subagents, so a late release cannot affect the next run.
 
 [Portable tools](../plugins/agent-simulator/README.md) also require the `lease` from `connect` for input, capture and release. Their local viewer uses private pipes. The portable plugin does not assume the host sends a notification when an answer ends.
+
+### iPhone input and Device Hub
+
+Use the simulator pane instead of opening Xcode’s Device Hub during a test. For Exact, run with `EXACT_SHOW_SIMULATOR=0`. On Xcode 27, Device Hub can take over a simulator’s input even when its window is hidden. The helper may still acknowledge gestures that the app never receives.
+
+On a fresh boot started by this plugin, it checks for the conflict before handing out the device. Only then, under the original boot’s ownership lock, it can run Baguette’s repair. This restarts SpringBoard. On an already running phone the plugin **never** runs that repair automatically: it leaves the screen available and reports the conflict on input. Save any work and restart only your own affected simulator from the pane. Do not quit Device Hub globally or restart someone else’s device.
 
 ## Device ownership and cleanup
 

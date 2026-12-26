@@ -53,7 +53,7 @@ const ok = () => ({ output: [{ type: "text" as const, text: "OK" }], structuredO
 export default defineFacet((host, self) => {
 	switchesTools(self, Tools, {
 		description:
-			"For iPhone and Android tests on this Mac use list, connect, act, capture, release. Boot via connect, not standalone shell processes, so Pi manages cleanup. Release as soon as validation ends, before unrelated work. Each agent run has its own lease. Wait while a person drives. Offline APK UI previews are NOT Android validation.",
+			"For iPhone and Android tests on this Mac use list, connect, act, capture, release. Boot via connect so Pi manages cleanup. Don't launch Device Hub; set EXACT_SHOW_SIMULATOR=0 with Exact. Release as soon as validation ends, before unrelated work. Each agent run has its own lease. Wait while a person drives. Offline APK UI previews are NOT Android validation.",
 		names,
 		seed: "시뮬레이터 도구",
 	});
@@ -180,7 +180,7 @@ export default defineFacet((host, self) => {
 			defineTool({
 				name: agentTool(Tools.name, "act"),
 				description:
-					"One action on the connected device. Coordinates normalized 0..1 in the upright preview. key uses KeyboardEvent.code. Never submit secrets. Acknowledgement means delivered; confirm changes with capture.",
+					"One action on the connected device. Coordinates normalized 0..1 in the upright preview. key uses KeyboardEvent.code. Never submit secrets. OK only acknowledges the helper. Verify with capture before retrying; never blindly repeat a tap.",
 				parameters: obj({ id, gesture: GestureSchema }),
 				structuredOutputSchema: obj({ ok: bool() }),
 				replay: "unsafe",
