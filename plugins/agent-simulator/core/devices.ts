@@ -6,6 +6,7 @@ import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { connection } from "./grpc.ts";
+import { prepareNewPhone } from "./ios-surface.ts";
 import {
 	ADB,
 	AVD_HOME,
@@ -213,9 +214,11 @@ export async function startDevice(
 			const [pid, start] = identity.split(":");
 			disarm = guard(Number(pid), unit.key, start);
 			await sim(["bootstatus", unit.key], 140000, signal);
+			await prepareNewPhone(unit.key, async () => (await stamp(on)) === identity, signal);
 			return { unit: on, identity, disarm };
-		} catch {
+		} catch (error) {
 			if (identity) await stopDevice({ unit: on, identity, disarm }).catch(() => {});
+			if (error instanceof Notice) throw error;
 			throw new Notice("iPhone을 준비하지 못했어요. 부팅 상태를 확인해 주세요.");
 		}
 	}
