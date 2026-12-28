@@ -701,7 +701,7 @@ test("iPhone and APK use independent warm windows and stale expiry cannot stop a
 	rack.finishRun("a", "main");
 	assert.deepEqual(
 		rack.devices("a").map((d) => d.idleUntil),
-		[91000, 31000],
+		[181000, 31000],
 	);
 	t.mock.timers.tick(29999);
 	assert.ok(!apk.closed);
@@ -709,11 +709,11 @@ test("iPhone and APK use independent warm windows and stale expiry cannot stop a
 	await wait(0);
 	assert.ok(apk.closed);
 	await rack.connect("a", id, undefined, "resume");
-	t.mock.timers.tick(60000);
+	t.mock.timers.tick(150_000);
 	await wait(0);
 	assert.ok(!events.includes("shutdown"));
 	rack.finishRun("a", "resume");
-	t.mock.timers.tick(90000);
+	t.mock.timers.tick(180_000);
 	await wait(0);
 	assert.ok(events.includes("shutdown"));
 	await rack.close();
@@ -810,6 +810,32 @@ function phonePair() {
 	};
 	return { ...fixture, original, copy };
 }
+
+test("a standard iPhone can be reused across a two-minute build without retaining control", async (t) => {
+	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+	const { rack, original, events } = phonePair();
+	t.after(() => rack.close());
+	await rack.connect("a", original.id, "standard", "one");
+	rack.release("a", original.id, "one");
+	assert.equal(rack.devices("a")[0].agent, "none");
+	t.mock.timers.tick(120_000);
+	await wait(0);
+	assert.deepEqual(events, ["boot standard"]);
+	const resumed = await rack.connect("a", original.id, undefined, "two");
+	assert.equal(resumed.id, original.id);
+	assert.equal(resumed.mode, "standard");
+	rack.finishRun("a", "one");
+	t.mock.timers.tick(60_000);
+	await wait(0);
+	assert.equal(rack.devices("a", "two")[0].agent, "mine");
+	rack.finishRun("a", "two");
+	t.mock.timers.tick(179_999);
+	await wait(0);
+	assert.deepEqual(events, ["boot standard"]);
+	t.mock.timers.tick(1);
+	await wait(0);
+	assert.deepEqual(events, ["boot standard", "stop standard"]);
+});
 
 test("a quick iPhone check can resume beyond 90s by either id without another boot", async (t) => {
 	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });

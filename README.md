@@ -71,7 +71,7 @@ For a powered-off iPhone, the Pi pane preselects **Light** when SimSlim and iOS 
 
 **Only preview APKs you built and trust.** Preview runs app code on your Mac. It does not verify Android behavior. Use a standard emulator for final checks.
 
-The plugin only shuts down devices it started. After the last viewer and agent leave, a light iPhone stays available for up to three minutes, a standard iPhone for 90 seconds, Android for two minutes and an APK preview for 30 seconds. Reusing a warm device avoids another boot. Memory pressure can shorten these windows.
+The plugin only shuts down devices it started. After the last viewer and agent leave, an iPhone in either mode stays available for up to three minutes, Android for two minutes and an APK preview for 30 seconds. Reusing a warm device avoids another boot. Memory pressure can shorten these windows.
 
 See the [portable plugin guide](plugins/agent-simulator/README.md) for tool calls and the [reference](docs/reference.md) for Pi Roam controls, device ownership, safety and development.
 

@@ -218,7 +218,7 @@ export default defineFacet((host, self) => {
 			defineTool({
 				name: agentTool(Tools.name, "release"),
 				description:
-					"Release this run's control as soon as validation is done. Automatic on run end or after 3 minutes of tool inactivity. Build first, then connect. Use the same id to reconnect while warm. Idle shutdown: light iPhone 3 min, standard iPhone 90s, Android 2 min, APK 30s. Memory pressure can shorten this.",
+					"Release this run's control as soon as validation is done. Automatic on run end or after 3 minutes of tool inactivity. Build first, then connect. Use the same id to reconnect while warm. Idle shutdown: iPhone 3 min in either mode, Android 2 min, APK 30s. Memory pressure can shorten this.",
 				parameters: obj({ id }),
 				structuredOutputSchema: obj({ ok: bool() }),
 				replay: "safe",

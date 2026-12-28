@@ -9,7 +9,9 @@ export const REVIEW_MS = 15_000;
 export function warmMs(device: { platform: Platform; mode: Mode | "preview" }) {
 	if (device.mode === "preview") return 30_000;
 	if (device.platform === "android") return 120_000;
-	return device.mode === "light" ? 180_000 : 90_000;
+	// Reuse either iPhone through a short rebuild. A cold boot also
+	// regenerates system snapshots on disk. This does not extend a lease.
+	return 180_000;
 }
 
 // Persisting SimSlim's overrides before boot requires iOS 18.5 or later.

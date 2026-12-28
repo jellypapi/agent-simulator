@@ -24,7 +24,7 @@ const gb = (bytes?: number) =>
 const title = (d: Device) => d.name.replace(/^Roam · /, "");
 const idleText = (d: Device) => {
 	const ms = warmMs(d);
-	const duration = ms === 90_000 ? "1분 30초" : ms === 30_000 ? "30초" : `${ms / 60_000}분`;
+	const duration = ms < 60_000 ? `${ms / 1000}초` : `${ms / 60_000}분`;
 	return `사용이 끝나면 최대 ${duration} 동안 바로 이어볼 수 있어요. 메모리가 부족하면 더 일찍 종료해요.`;
 };
 function Tool({
