@@ -784,3 +784,139 @@ test("an old run's delayed capture never crosses a release and reconnect", async
 	assert.equal(rack.devices("team", "new")[0].agent, "mine");
 	await rack.close();
 });
+
+function phonePair() {
+	const fixture = demo(false);
+	const { unit, system, events } = fixture;
+	const ios = { type: "iPhone", runtime: "iOS-27-2" };
+	const original: Unit = { ...unit, id: "ios:stock", key: "stock", platform: "ios", ios };
+	const copy: Unit = { ...original, id: "ios:ui", key: "ui", mode: "light" };
+	system.idle = 180_000;
+	system.inventory = async () => ({
+		units: [original, copy].map((v) => ({ ...v })),
+		probes: new Map([original, copy].filter((v) => v.on).map((v) => [v.id, { identity: v.key, bytes: 1 }])),
+		problems: [],
+	});
+	system.startDevice = async (_, mode, _signal, hold) => {
+		const target = mode === "light" ? copy : original;
+		hold?.(target.id);
+		events.push(`boot ${mode}`);
+		target.on = true;
+		return { identity: target.key, unit: { ...target } };
+	};
+	system.stopDevice = async ({ unit }) => {
+		events.push(`stop ${unit.mode}`);
+		(unit.id === copy.id ? copy : original).on = false;
+	};
+	return { ...fixture, original, copy };
+}
+
+test("a quick iPhone check can resume beyond 90s by either id without another boot", async (t) => {
+	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+	const { rack, original, copy, events } = phonePair();
+	t.after(() => rack.close());
+	const first = await rack.connect("a", original.id, "light", "one");
+	assert.equal(first.id, copy.id);
+	rack.finishRun("a", "one");
+	assert.equal(rack.devices("a").find((v) => v.id === copy.id)?.idleUntil, 181000);
+	t.mock.timers.tick(100000);
+	await wait(0);
+	assert.equal((await rack.connect("a", copy.id, undefined, "two")).id, copy.id);
+	rack.finishRun("a", "two");
+	t.mock.timers.tick(100000);
+	await wait(0);
+	assert.equal((await rack.connect("a", original.id, "light", "three")).id, copy.id);
+	rack.finishRun("a", "three");
+	t.mock.timers.tick(179999);
+	await wait(0);
+	assert.deepEqual(events, ["boot light"]);
+	t.mock.timers.tick(1);
+	await wait(0);
+	assert.deepEqual(events, ["boot light", "stop light"]);
+});
+
+test("an explicit standard run can reclaim its own released UI copy's slot, never its profile", async (t) => {
+	const { rack, original, copy, events } = phonePair();
+	t.after(() => rack.close());
+	await rack.connect("a", original.id, "light", "one");
+	rack.release("a", copy.id, "one");
+	await assert.rejects(rack.connect("b", original.id, "standard", "alien"));
+	assert.deepEqual(events, ["boot light"]);
+	const stock = await rack.connect("a", original.id, "standard", "final");
+	assert.equal(stock.id, original.id);
+	assert.equal(stock.mode, "standard");
+	assert.deepEqual(events, ["boot light", "stop light", "boot standard"]);
+});
+
+test("never preempt a busy, manually started, transferred or human-controlled light iPhone", async (t) => {
+	for (const scenario of ["active", "watching", "manual", "takeover", "transferred", "external"]) {
+		const { rack, original, copy, person, events } = phonePair();
+		t.after(() => rack.close());
+		const p = person();
+		if (scenario === "external") copy.on = true;
+		if (scenario === "manual") await rack.start(original.id, "light");
+		else await rack.connect("a", original.id, "light", "one");
+		if (scenario !== "active") rack.finishRun("a", "one");
+		if (scenario === "watching") await rack.watch(p, copy.id);
+		if (scenario === "takeover") {
+			await rack.watch(p, copy.id);
+			rack.control(p, true);
+			rack.leave(p);
+		}
+		if (scenario === "transferred") {
+			await rack.connect("b", copy.id, undefined, "other");
+			rack.finishRun("b", "other");
+		}
+		if (scenario === "external") await rack.connect("a", original.id, "standard", "next");
+		else await assert.rejects(rack.connect("a", original.id, "standard", "next"));
+		assert.ok(!events.includes("stop light"), scenario);
+	}
+});
+
+test("a missing or reserved original and a refused boot never evict the UI phone", async (t) => {
+	for (const reason of ["different", "busy", "capacity"]) {
+		const { rack, system, original, events } = phonePair();
+		t.after(() => rack.close());
+		await rack.connect("a", original.id, "light", "ui");
+		rack.finishRun("a", "ui");
+		system.claimedElsewhere = (key) => reason === "busy" && key === original.id;
+		system.overloaded = () => reason === "capacity";
+		const target = reason === "different" ? "ios:unrelated" : original.id;
+		await assert.rejects(rack.connect("a", target, "standard", "final"));
+		assert.deepEqual(events, ["boot light"]);
+	}
+});
+
+test("a stale handoff cannot shut down a reconnected iPhone or outlive cancellation", async (t) => {
+	for (const cancel of [true, false]) {
+		const { rack, system, original, copy, events } = phonePair();
+		t.after(() => rack.close());
+		await rack.connect("a", original.id, "light", "one");
+		rack.finishRun("a", "one");
+		const check = Promise.withResolvers<number>();
+		const entered = Promise.withResolvers<void>();
+		system.pressure = () => {
+			entered.resolve();
+			return check.promise;
+		};
+		const swap = rack.connect("a", original.id, "standard", "switch");
+		await entered.promise;
+		if (cancel) rack.finishRun("a", "switch");
+		else await rack.connect("a", copy.id, undefined, "more");
+		check.resolve(1);
+		await assert.rejects(swap);
+		assert.deepEqual(events, ["boot light"]);
+	}
+});
+
+test("memory pressure can end a light iPhone's longer idle period immediately", async (t) => {
+	t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+	const { rack, original, events, low } = phonePair();
+	t.after(() => rack.close());
+	await rack.connect("a", original.id, "light");
+	rack.finishRun("a", "a");
+	low();
+	t.mock.timers.tick(1500);
+	await wait(0);
+	assert.deepEqual(events, ["boot light", "stop light"]);
+});

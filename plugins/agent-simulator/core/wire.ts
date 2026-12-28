@@ -7,7 +7,16 @@ export type Mode = "standard" | "light";
 export const FOLLOW = "follow:";
 export const REVIEW_MS = 15_000;
 export function warmMs(device: { platform: Platform; mode: Mode | "preview" }) {
-	return device.mode === "preview" ? 30_000 : device.platform === "ios" ? 90_000 : 120_000;
+	if (device.mode === "preview") return 30_000;
+	if (device.platform === "android") return 120_000;
+	return device.mode === "light" ? 180_000 : 90_000;
+}
+
+// Persisting SimSlim's overrides before boot requires iOS 18.5 or later.
+// Unknown runtimes must not result in an attempted copy or a stock boot.
+export function supportsLightPhone(runtime: string) {
+	const version = /^iOS (\d+)(?:\.(\d+))?(?:\.\d+)?$/.exec(runtime);
+	return !!version && (Number(version[1]) > 18 || (Number(version[1]) === 18 && Number(version[2]) >= 5));
 }
 export const APK_PICKER = "apk:new";
 export const APK_CHUNK = 256 * 1024;

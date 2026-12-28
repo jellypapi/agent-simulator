@@ -65,6 +65,7 @@ type Station = {
 	run?: string;
 	idleUntil?: number;
 	autoStarted?: boolean;
+	quickCheck?: { session: string; source: string };
 	napTimer?: NodeJS.Timeout;
 	nap?: Promise<Resume | undefined>;
 	waking?: Promise<void>;
@@ -287,7 +288,7 @@ export class Rack {
 			throw e;
 		}
 	}
-	async start(id: string, mode: Mode, signal = this.#gone.signal, autoStarted = false) {
+	async start(id: string, mode: Mode, signal = this.#gone.signal, session?: string) {
 		if (id.startsWith("apk:")) throw new Notice("APK 미리보기는 Android 기기로 부팅할 수 없어요.");
 		await this.refresh(true);
 		if (this.closed) throw new Notice("연결이 끊어졌어요.");
@@ -345,7 +346,8 @@ export class Rack {
 			endBoot = undefined;
 			s.owned = owned;
 			s.identity = owned.identity;
-			s.autoStarted = autoStarted;
+			s.autoStarted = session !== undefined;
+			if (session && unit.ios && mode === "light" && target !== id) s.quickCheck = { session, source: id };
 			s.unit = owned.unit;
 			this.#idle(s);
 			return target;
@@ -610,6 +612,7 @@ export class Rack {
 		}
 		s.agentShot?.abort();
 		s.driver = who;
+		if (who) s.quickCheck = undefined;
 		clearTimeout(s.cool);
 		s.feed?.tune(false);
 		this.#status(s);
@@ -653,9 +656,26 @@ export class Rack {
 	#renew(s: Station, session: string, run: string) {
 		this.#cancelIdle(s);
 		clearTimeout(s.lease);
+		if (s.quickCheck?.session !== session) s.quickCheck = undefined;
 		s.agent = session;
 		s.run = run;
 		s.lease = setTimeout(() => this.release(session, s.unit.id, run, true), this.#sys.idle);
+	}
+	// Only the session that requested a disposable UI copy can end its
+	// warm period early, by explicitly booting the original for a final test.
+	async #finishQuickCheck(session: string, original: string, signal: AbortSignal) {
+		for (const s of this.#stations.values()) {
+			const timer = s.warm;
+			if (!timer || s.failedStop || s.quickCheck?.session !== session || s.quickCheck.source !== original) continue;
+			await this.refresh(true);
+			const target = this.#devices.get(original);
+			if (!target?.ios || target.on || target.booting || this.#busy.has(original)) return;
+			await this.#capacity();
+			signal.throwIfAborted();
+			// Reconnect, a viewer arriving, or pressure eviction cancels this exact timer.
+			if (s.warm === timer && !s.stop && !s.agent && !s.driver && !s.viewers.size) await this.#powerOff(s);
+			return;
+		}
 	}
 	async connect(session: string, id: string, mode?: Mode, run = session, signal?: AbortSignal) {
 		const controller = new AbortController();
@@ -665,8 +685,9 @@ export class Rack {
 		try {
 			cancel.throwIfAborted();
 			if (!mode) await this.refresh();
+			if (mode === "standard") await this.#finishQuickCheck(session, id, cancel);
 			cancel.throwIfAborted();
-			const target = mode ? await this.start(id, mode, cancel, true) : id;
+			const target = mode ? await this.start(id, mode, cancel, session) : id;
 			cancel.throwIfAborted();
 			const s = this.#station(target, session);
 			if (s.agent && (s.agent !== session || s.run !== run)) throw new Notice("다른 세션이나 작업이 사용 중이에요.");

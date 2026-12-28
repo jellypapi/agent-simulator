@@ -6,7 +6,13 @@ import { bytes, field, fields, shape } from "../plugins/agent-simulator/core/grp
 import { native } from "../plugins/agent-simulator/core/input.ts";
 import type { Unit } from "../plugins/agent-simulator/core/machine.ts";
 import { MJPEG } from "../plugins/agent-simulator/core/stream.ts";
-import { parseClient, validGesture, validId } from "../plugins/agent-simulator/core/wire.ts";
+import { parseClient, supportsLightPhone, validGesture, validId } from "../plugins/agent-simulator/core/wire.ts";
+
+test("only known iOS runtimes with persistent light profiles are eligible", () => {
+	for (const v of ["iOS 18.5", "iOS 18.10", "iOS 26", "iOS 27.2.1"]) assert.ok(supportsLightPhone(v));
+	for (const v of ["iOS 17.6", "iOS 18", "iOS 18.4.1", "Android 27", "iOS 27 beta", ""])
+		assert.ok(!supportsLightPhone(v));
+});
 
 test("headless Android discovery never guesses a serial or overwrites an existing endpoint", () => {
 	const unit = (): Unit => ({

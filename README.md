@@ -63,13 +63,15 @@ While you have control, the plugin blocks agent input and screenshots. The live 
 
 | Mode | Best for | What to expect |
 | --- | --- | --- |
-| Standard | Final checks | Uses the selected simulator or emulator with its normal system services. |
-| Light | Quick UI checks | Uses a separate iPhone profile or a read-only Android session. Android changes disappear on shutdown. |
+| Light | Layout, taps and scrolling | Uses a separate, reusable iPhone profile or a read-only Android session. Android changes disappear on shutdown. |
+| Standard | Installed apps, system services and final checks | Uses the selected simulator or emulator with its normal system services. |
 | APK preview | Inspecting a trusted build without booting Android | Runs the APK locally on macOS. No adb or Google Play services. |
+
+For a powered-off iPhone, the Pi pane preselects **Light** when SimSlim and iOS 18.5 or later are available. Check the mode before starting. The separate phone doesn't inherit your installed apps or data. Explicit standard requests never switch to light.
 
 **Only preview APKs you built and trust.** Preview runs app code on your Mac. It does not verify Android behavior. Use a standard emulator for final checks.
 
-The plugin only shuts down devices it started. After the last viewer and agent leave, it keeps an APK preview warm for up to 30 seconds, an iPhone for 90 seconds and Android for two minutes. Memory pressure can shorten these windows.
+The plugin only shuts down devices it started. After the last viewer and agent leave, a light iPhone stays available for up to three minutes, a standard iPhone for 90 seconds, Android for two minutes and an APK preview for 30 seconds. Reusing a warm device avoids another boot. Memory pressure can shorten these windows.
 
 See the [portable plugin guide](plugins/agent-simulator/README.md) for tool calls and the [reference](docs/reference.md) for Pi Roam controls, device ownership, safety and development.
 
