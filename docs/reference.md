@@ -16,7 +16,7 @@ Open the simulator from the conversation's **+** menu or the command palette. Se
 In Pi Roam, enable the `ruah__simulator__tools` tools for a session working on the Mac. The browser requires owner access, and each agent request must come from the session's own worker with Work permission on that Mac.
 
 1. Build the app before connecting. Call `list({})` and choose a dedicated device.
-2. Use `connect({id})` for a running device. To boot one, add `start: "standard"` or `start: "light"`. Use the returned `id` for subsequent calls and the returned `serial` for installation. A light iPhone may have a different ID.
+2. Use `connect({id})` for your running device. For a cold iPhone UI check, prefer `start: "light"` on the selected template (SimSlim, iOS 18.5+). Install on the returned `serial` and use the returned `id`, **not** the template, for input and reconnection. For existing apps or final validation, request `start: "standard"` on the original.
 3. Send a gesture, for example `act({id, gesture: {kind: "tap", x: 0.5, y: 0.3}})`. Confirm the result with `capture({id})`. A successful input call confirms a helper acknowledgement, not the app’s response. Check before repeating an action.
 4. Call `release({id})` as soon as testing ends. Pi tracks runs separately, including subagents, so a late release cannot affect the next run.
 
@@ -33,13 +33,15 @@ On a fresh boot started by this plugin, it checks for the conflict before handin
 Local processes use OS locks to prevent simultaneous control. A device stays reserved while warm. Reconnecting through the same process cancels shutdown. To use it from a different host, wait for shutdown. The locks cannot block independent `adb` or `simctl` commands. Always name a specific device and respect human takeover.
 
 - The engine starts at most one virtual device per platform at a time and allows up to three private APK previews. It defers startup under memory pressure or heavy system load.
-- After the last viewer and lease leave, normal idle limits are 30 seconds for an APK preview, 90 seconds for an iPhone and 120 seconds for Android. A lost worker's lease expires after three minutes of inactivity without adding another full warm period.
+- After the last viewer and lease leave, normal idle limits are 30 seconds for an APK preview, 180 seconds for either iPhone mode and 120 seconds for Android. A lost worker's lease expires after three minutes of inactivity without adding another full warm period.
+- During short rebuilds, release control and reconnect to the same booted iPhone by its returned ID. This avoids repeating startup work, including system snapshot writes. The idle window keeps the device in memory, not a live agent lease. Shutdown does not erase apps, sign-ins or device caches.
+- For a final pass, the same agent session can explicitly start the original iPhone after releasing its light copy. The copy must be idle and unwatched. This ends its warm period, not its stored profile. A person taking control or a different session using the copy cancels this shortcut. Never switch by shutting down other devices.
 - On supported SDKs, an Android emulator booted by the agent pauses its virtual CPU after three idle seconds. Pausing saves CPU time, not RAM. The engine wakes it before reuse and never pauses an externally started emulator.
 - Shutdown targets only devices the plugin started. The engine checks process identity and start time. Memory figures estimate macOS process footprint, including compressed or swapped memory, not a change in physical RAM.
 
 ## Light mode
 
-**iOS:** The plugin creates a separate, reusable iPhone profile with the same device type and runtime. It does not copy apps or data. SimSlim reduces background services, so use standard mode to verify notifications, synchronization, search or background behavior. Shutdown keeps the profile. Remove only the matching `Roam · …` device in Device Hub if you no longer need it.
+**iOS:** The Pi pane preselects Light for supported iPhones that are off. Selecting Standard uses the original phone. Light creates a separate, reusable iPhone profile with the same device type and runtime. It does not copy apps or data. SimSlim reduces background services, so use standard mode to verify notifications, synchronization, search or background behavior. Shutdown keeps the profile. Remove only the matching `Roam · …` device in Device Hub if you no longer need it.
 
 **Android:** The emulator opens the AVD read-only at its original resolution. It requests two CPU cores, 1,280 MiB of memory and 30 Hz, with cameras disabled. Apps installed during the session and other changes disappear at shutdown. Both Android modes run without an emulator window or audio.
 

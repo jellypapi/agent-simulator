@@ -6,7 +6,14 @@ import { ApkPicker } from "./apk-picker.tsx";
 import { Access } from "./contract.ts";
 import { Icon, PlatformIcon, type SymbolName } from "./icons.tsx";
 import { initial, Link, type View } from "./link.ts";
-import { APK_PICKER, type Device, type Mode, type Platform, warmMs } from "./plugins/agent-simulator/core/wire.ts";
+import {
+	APK_PICKER,
+	type Device,
+	type Mode,
+	type Platform,
+	supportsLightPhone,
+	warmMs,
+} from "./plugins/agent-simulator/core/wire.ts";
 import styles from "./sim.module.css";
 import { Touch } from "./touch.tsx";
 
@@ -17,7 +24,7 @@ const gb = (bytes?: number) =>
 const title = (d: Device) => d.name.replace(/^Roam · /, "");
 const idleText = (d: Device) => {
 	const ms = warmMs(d);
-	const duration = ms === 120_000 ? "2분" : ms === 90_000 ? "1분 30초" : "30초";
+	const duration = ms < 60_000 ? `${ms / 1000}초` : `${ms / 60_000}분`;
 	return `사용이 끝나면 최대 ${duration} 동안 바로 이어볼 수 있어요. 메모리가 부족하면 더 일찍 종료해요.`;
 };
 function Tool({
@@ -78,9 +85,14 @@ function Empty({
 	choose: () => void;
 	platform: Platform;
 }) {
-	const [mode, setMode] = useState<Mode>(device?.mode === "light" ? "light" : "standard");
 	const preview = view.rows.find((d) => d.mode === "preview");
 	const ios = platform === "ios";
+	const canSlim = !ios || (!!device && supportsLightPhone(device.runtime) && !view.missing.includes("SimSlim"));
+	const [mode, setMode] = useState<Mode>(
+		device?.mode === "light" || (ios && device?.state === "off" && canSlim) ? "light" : "standard",
+	);
+	const unavailable = mode === "light" && device?.mode !== "light" && !canSlim;
+	const bootLabel = ios && mode === "light" ? "경량 iPhone 켜기" : "기기 켜기";
 	const waiting = view.stage === "starting" || device?.state === "starting";
 	const paused = view.stage === "paused";
 	const failed = view.stage === "failed";
@@ -141,7 +153,7 @@ function Empty({
 						<button
 							type="button"
 							aria-pressed={mode === "light"}
-							disabled={ios && view.missing.includes("SimSlim")}
+							disabled={!canSlim}
 							onClick={() => setMode("light")}
 						>
 							<Icon name="bolt" size={13} />
@@ -157,11 +169,19 @@ function Empty({
 				)}
 				{ready && (
 					<div className={styles.note}>
-						{mode === "standard"
-							? "기존 환경 그대로 검증해요."
-							: ios
-								? "별도 iPhone에서 일부 서비스를 꺼요. 알림 등은 표준에서 확인하세요."
-								: "1280MiB · CPU 2개 · 30Hz · 카메라 꺼짐. 종료하면 변경 사항은 사라져요."}
+						{unavailable ? (
+							"경량 iPhone을 준비할 수 없어요. 표준을 선택해 주세요."
+						) : mode === "standard" ? (
+							"기존 환경 그대로 검증해요."
+						) : ios ? (
+							<>
+								별도 iPhone에서 화면과 터치를 확인해요.
+								<br />
+								기존 앱과 알림은 표준 모드를 쓰세요.
+							</>
+						) : (
+							"1280MiB · CPU 2개 · 30Hz · 카메라 꺼짐. 종료하면 변경 사항은 사라져요."
+						)}
 					</div>
 				)}
 				{turning ? (
@@ -170,7 +190,7 @@ function Empty({
 					<button
 						type="button"
 						className={styles.primary}
-						disabled={!link}
+						disabled={!link || (ready && unavailable)}
 						onClick={() => {
 							if (!link) return;
 							if (paused) link.pause();
@@ -184,7 +204,7 @@ function Empty({
 								? "화면 보기"
 								: "다시 보기"
 							: ready
-								? "기기 켜기"
+								? bootLabel
 								: failed
 									? "다시 연결"
 									: "새로고침"}

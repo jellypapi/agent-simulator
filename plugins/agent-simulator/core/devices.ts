@@ -22,7 +22,7 @@ import {
 	type Unit,
 	user,
 } from "./machine.ts";
-import { type Mode, validId } from "./wire.ts";
+import { type Mode, supportsLightPhone, validId } from "./wire.ts";
 
 const MARK = "Roam · ";
 const UUID = /^[A-F0-9]{8}-(?:[A-F0-9]{4}-){3}[A-F0-9]{12}$/i;
@@ -165,6 +165,7 @@ async function lightCopy(template: Unit) {
 		(u) => u.mode === "light" && u.ios?.type === spec.type && u.ios.runtime === spec.runtime,
 	);
 	if (match) return match;
+	if (!supportsLightPhone(template.runtime)) throw new Notice("경량 iPhone을 만들려면 iOS 18.5 이상이 필요해요.");
 	if (!existsSync(SLIM)) throw new Notice("SimSlim을 찾지 못했어요. 표준으로 시작해 주세요.");
 	const name = MARK + spec.type.split(".").pop()!.replaceAll("-", " ");
 	const key = await sim(["create", name, spec.type, spec.runtime], 30000);

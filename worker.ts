@@ -53,7 +53,7 @@ const ok = () => ({ output: [{ type: "text" as const, text: "OK" }], structuredO
 export default defineFacet((host, self) => {
 	switchesTools(self, Tools, {
 		description:
-			"For iPhone and Android tests on this Mac use list, connect, act, capture, release. Boot via connect so Pi manages cleanup. Don't launch Device Hub; set EXACT_SHOW_SIMULATOR=0 with Exact. Release as soon as validation ends, before unrelated work. Each agent run has its own lease. Wait while a person drives. Offline APK UI previews are NOT Android validation.",
+			"For iPhone and Android tests on this Mac use list, connect, act, capture, release. Build first. Reuse your warm device; boot via connect only. Prefer light for quick UI checks, standard for existing apps, system services and final verification. Don't launch Device Hub; set EXACT_SHOW_SIMULATOR=0 with Exact. Release as soon as validation ends, before unrelated work. Each agent run has its own lease. Wait while a person drives. Offline APK UI previews are NOT Android validation.",
 		names,
 		seed: "시뮬레이터 도구",
 	});
@@ -103,7 +103,7 @@ export default defineFacet((host, self) => {
 			defineTool({
 				name: agentTool(Tools.name, "list"),
 				description:
-					"Available virtual devices on the session Mac. state: on, off, starting, stopping. memory in bytes; idleUntil is the latest warm reuse deadline in Unix ms. Reuse your idle device by id. Never select somebody else's active test.",
+					"Available virtual devices on the session Mac. state: on, off, starting, stopping. memory in bytes; idleUntil is the latest warm reuse deadline in Unix ms. Reuse your matching idle device by id, without start. Never select somebody else's active test.",
 				parameters: obj({}),
 				structuredOutputSchema: arr(device),
 				replay: "safe",
@@ -120,10 +120,10 @@ export default defineFacet((host, self) => {
 			defineTool({
 				name: agentTool(Tools.name, "connect"),
 				description:
-					"Show beside the chat. Connect again each run before using a serial; this wakes idle Android. Boot only when needed with {id,start} from list, standard or light (separate iPhone, temporary Android). Or use {apk,ownBuild:true} ONLY on a trusted APK you built in this session folder; never a downloaded or third-party APK. This runs code locally in a Mac sandbox for a UI preview, NOT Android verification. Use the returned id; only real simulators have a serial. Release when done. A person can take over.",
+					"Show beside the chat. Connect again each run before using a serial; this wakes idle Android. If off, pass {id,start}. Prefer light for quick UI checks (separate iPhone, iOS 18.5+ with SimSlim; temporary Android). Use standard for existing apps, notifications or final checks. Install on the returned serial, not the template. Or use {apk,ownBuild:true} ONLY on a trusted APK you built in this session folder; never a downloaded or third-party APK. This runs code locally in a Mac sandbox for a UI preview, NOT Android verification. Use the returned id; only real simulators have a serial. Release when done. A person can take over.",
 				parameters: obj({
 					id: opt(id),
-					start: opt(described(Boot, "Only to boot a device when needed. Use standard for fidelity.")),
+					start: opt(described(Boot, "Only to boot. Light for UI iteration, standard for fidelity.")),
 					apk: opt(
 						described(
 							str({ min: 1, max: 4096 }),
@@ -218,7 +218,7 @@ export default defineFacet((host, self) => {
 			defineTool({
 				name: agentTool(Tools.name, "release"),
 				description:
-					"Release this run's control as soon as validation is done. Automatic on run end or after 3 minutes of tool inactivity. Build first, then connect. Use the same id to reconnect while warm. With no viewers or leases, owned devices stop after at most 2 min (iPhone 90s, APK 30s), sooner under memory pressure.",
+					"Release this run's control as soon as validation is done. Automatic on run end or after 3 minutes of tool inactivity. Build first, then connect. Use the same id to reconnect while warm. Idle shutdown: iPhone 3 min in either mode, Android 2 min, APK 30s. Memory pressure can shorten this.",
 				parameters: obj({ id }),
 				structuredOutputSchema: obj({ ok: bool() }),
 				replay: "safe",

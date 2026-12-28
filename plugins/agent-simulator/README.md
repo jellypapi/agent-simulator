@@ -44,7 +44,7 @@ Other gestures include `swipe`, `button`, `key` and `text`. A swipe takes a star
 
 Click **Take control** in the viewer to block agent input and screenshots. Click **Hand back** to resume. Hiding or closing the window stops the feed. After release, an unattended viewer closes after 15 seconds.
 
-Reconnect for each task. A stale lease cannot control a new task. The host can keep the connection open across prompts, so always call `release`. The server also cleans up on disconnect, and a lease expires after three minutes of inactivity.
+Reconnect for each task. For either iPhone mode, reconnect with its returned ID and **no** `start` while it is warm (up to three minutes). The new lease replaces the old one. To verify an existing installation or system behavior, request `start: "standard"` on the original ID. This can end the idle wait for your own unwatched light copy when both tasks use the same server. A stale lease cannot control a new task. The host can keep the connection open across prompts, so always call `release`. The server also cleans up on disconnect, and a lease expires after three minutes of inactivity.
 
 ## Preview an APK
 

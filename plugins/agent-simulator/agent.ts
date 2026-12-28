@@ -35,7 +35,7 @@ export const tools = [
 	{
 		name: "connect",
 		description:
-			"Acquire a simulator for one task. Use id from list; start only when requested. Set viewer:true only if the user wants a local watch/takeover window. Alternatively supply apk and ownBuild:true ONLY for a trusted APK built in the user's workspace. Runs app code locally; preview is not Android verification. Always release.",
+			"Acquire a simulator for one task. Reuse your warm id without start. Only boot when requested; prefer light on a separate iPhone for quick UI checks (iOS 18.5+), standard for existing apps, system services or final verification. Set viewer:true only if the user wants a local watch/takeover window. Alternatively supply apk and ownBuild:true ONLY for a trusted APK built in the user's workspace. Runs app code locally; preview is not Android verification. Always release.",
 		inputSchema: schema({
 			id,
 			start: { type: "string", enum: ["standard", "light"] },
